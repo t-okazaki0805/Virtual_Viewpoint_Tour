@@ -3,6 +3,12 @@
 Three.js（`0.187.0` / ES Modules）を用いたブラウザ上の 3D / WebGL 実験プロジェクトです。  
 ビルドツールを使わず、HTML と JavaScript のみで構成されており、GitHub Pages でそのまま公開・動作します。
 
+## 公開ページ（デモ）
+
+GitHub Pages で公開しています。ブラウザからそのまま動作を確認できます。
+
+- **Virtual Viewpoint Tour**: https://t-okazaki0805.github.io/Virtual_Viewpoint_Tour/
+
 ## 構成ファイルとステップ一覧
 
 | ファイル | 内容 |
