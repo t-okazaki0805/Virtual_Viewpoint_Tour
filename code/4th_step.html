@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>Three.js - 4th Step</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+      const VIEWPOINT_EYE_HEIGHT = 150;
+
+      initScene();
+
+      function initScene() {
+        const canvasWidth = 960;
+        const canvasHeight = 540;
+        const canvas = document.querySelector("#myCanvas");
+
+        const renderer = createRenderer(canvas, canvasWidth, canvasHeight);
+        const scene = new THREE.Scene();
+
+        scene.add(new THREE.AmbientLight(0xffffff, Math.PI));
+
+        const sphereGeometry = new THREE.SphereGeometry(300, 30, 30);
+        scene.add(createTranslucentSphere(sphereGeometry, 0x00ff00, [500, 0, -500]));
+        scene.add(createTranslucentSphere(sphereGeometry, 0x0000ff, [0, 0, 0]));
+
+        const viewpointPositions = [
+          [0, 0, 0],
+          [500, 0, -500],
+          [400, 0, -500],
+          [300, 0, -500],
+          [200, 0, -500],
+          [100, 0, -500],
+        ];
+        const viewpointMeshes = createViewpointMeshes(viewpointPositions);
+        viewpointMeshes.forEach((mesh) => scene.add(mesh));
+
+        const camera = createCamera(
+          canvasWidth,
+          canvasHeight,
+          viewpointMeshes[0].position
+        );
+        const controls = createOrbitControls(
+          camera,
+          canvas,
+          viewpointMeshes[1].position
+        );
+
+        const mouse = new THREE.Vector2();
+        const raycaster = new THREE.Raycaster();
+        const cameraTransition = {
+          targetPosition: null,
+          targetLookAt: null,
+        };
+
+        canvas.addEventListener("mousemove", (event) => {
+          updateNormalizedMousePosition(event, mouse);
+        });
+
+        registerViewpointClickHandler(
+          canvas,
+          raycaster,
+          camera,
+          viewpointMeshes,
+          cameraTransition
+        );
+
+        controls.addEventListener("start", () => {
+          cameraTransition.targetPosition = null;
+          cameraTransition.targetLookAt = null;
+        });
+
+        startAnimationLoop(() => {
+          updateCameraTransition(camera, controls, cameraTransition);
+          controls.update();
+          highlightHoveredMesh(raycaster, mouse, camera, viewpointMeshes);
+          renderer.render(scene, camera);
+        });
+      }
+
+      function createRenderer(canvas, canvasWidth, canvasHeight) {
+        const renderer = new THREE.WebGLRenderer({ canvas });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(canvasWidth, canvasHeight);
+        return renderer;
+      }
+
+      function createCamera(canvasWidth, canvasHeight, initialViewpoint) {
+        const camera = new THREE.PerspectiveCamera(45, canvasWidth / canvasHeight);
+        camera.position.copy(initialViewpoint).add(new THREE.Vector3(0, VIEWPOINT_EYE_HEIGHT, 0));
+        return camera;
+      }
+
+      function createOrbitControls(camera, canvas, lookTargetPoint) {
+        const controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.2;
+        controls.enablePan = false;
+        controls.rotateSpeed = -0.5;
+
+        const lookDirection = lookTargetPoint
+          .clone()
+          .sub(camera.position)
+          .normalize();
+        controls.target.copy(camera.position).add(lookDirection.multiplyScalar(0.1));
+        controls.update();
+
+        return controls;
+      }
+
+      function createTranslucentSphere(geometry, color, position) {
+        const material = new THREE.MeshPhongMaterial({
+          transparent: true,
+          opacity: 0.5,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          color,
+        });
+        const sphereMesh = new THREE.Mesh(geometry, material);
+        sphereMesh.position.set(...position);
+        return sphereMesh;
+      }
+
+      function createViewpointMeshes(positions) {
+        const geometry = new THREE.CylinderGeometry(50, 50, 10, 32);
+        return positions.map(([x, y, z]) => createViewpointMesh(geometry, x, y, z));
+      }
+
+      function createViewpointMesh(geometry, x, y, z) {
+        const material = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        const viewpointMesh = new THREE.Mesh(geometry, material);
+        viewpointMesh.position.set(x, y, z);
+        return viewpointMesh;
+      }
+
+      function updateNormalizedMousePosition(event, targetVector) {
+        const rect = event.currentTarget.getBoundingClientRect();
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+
+        targetVector.x = (x / rect.width) * 2 - 1;
+        targetVector.y = -(y / rect.height) * 2 + 1;
+      }
+
+      function registerViewpointClickHandler(
+        canvas,
+        raycaster,
+        camera,
+        viewpointMeshes,
+        cameraTransition
+      ) {
+        let pointerDownPosition = null;
+
+        canvas.addEventListener("pointerdown", (event) => {
+          pointerDownPosition = { x: event.clientX, y: event.clientY };
+        });
+
+        canvas.addEventListener("pointerup", (event) => {
+          if (!pointerDownPosition) return;
+
+          const movedDistance = Math.hypot(
+            event.clientX - pointerDownPosition.x,
+            event.clientY - pointerDownPosition.y
+          );
+          pointerDownPosition = null;
+          if (movedDistance > 5) return;
+
+          const clickPoint = new THREE.Vector2();
+          updateNormalizedMousePosition(event, clickPoint);
+          raycaster.setFromCamera(clickPoint, camera);
+
+          const intersects = raycaster.intersectObjects(viewpointMeshes);
+          if (intersects.length === 0) return;
+
+          setCameraTransitionTarget(
+            intersects[0].object.position,
+            camera,
+            cameraTransition
+          );
+        });
+      }
+
+      function setCameraTransitionTarget(point, camera, cameraTransition) {
+        const eyeHeightOffset = new THREE.Vector3(0, VIEWPOINT_EYE_HEIGHT, 0);
+        const viewDirection = new THREE.Vector3();
+        camera.getWorldDirection(viewDirection);
+
+        const targetPosition = point.clone().add(eyeHeightOffset);
+        cameraTransition.targetPosition = targetPosition;
+        cameraTransition.targetLookAt = targetPosition
+          .clone()
+          .add(viewDirection.multiplyScalar(0.1));
+      }
+
+      function updateCameraTransition(camera, controls, cameraTransition) {
+        if (!cameraTransition.targetPosition || !cameraTransition.targetLookAt) {
+          return;
+        }
+
+        const lerpFactor = 0.1;
+        camera.position.lerp(cameraTransition.targetPosition, lerpFactor);
+        controls.target.lerp(cameraTransition.targetLookAt, lerpFactor);
+
+        const remainingDistance =
+          camera.position.distanceTo(cameraTransition.targetPosition) +
+          controls.target.distanceTo(cameraTransition.targetLookAt);
+
+        if (remainingDistance < 0.5) {
+          camera.position.copy(cameraTransition.targetPosition);
+          controls.target.copy(cameraTransition.targetLookAt);
+          cameraTransition.targetPosition = null;
+          cameraTransition.targetLookAt = null;
+        }
+      }
+
+      function highlightHoveredMesh(raycaster, mouse, camera, meshes) {
+        raycaster.setFromCamera(mouse, camera);
+        const intersects = raycaster.intersectObjects(meshes);
+        const hoveredMesh = intersects.length > 0 ? intersects[0].object : null;
+
+        meshes.forEach((mesh) => {
+          mesh.material.color.setHex(mesh === hoveredMesh ? 0xff0000 : 0xffffff);
+        });
+      }
+
+      function startAnimationLoop(onFrame) {
+        function animate() {
+          onFrame();
+          requestAnimationFrame(animate);
+        }
+
+        animate();
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="myCanvas"></canvas>
+  </body>
+</html>

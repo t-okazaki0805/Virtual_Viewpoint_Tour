@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <title>Three.js - 2nd Step</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+      import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+      initScene();
+
+      function initScene() {
+        const canvasWidth = 512;
+        const canvasHeight = 512;
+        const canvas = document.querySelector("#myCanvas");
+
+        const renderer = createRenderer(canvas, canvasWidth, canvasHeight);
+        const scene = new THREE.Scene();
+        addLights(scene);
+
+        const sphereMesh = createSphereMesh();
+        scene.add(sphereMesh);
+
+        const camera = createCamera(canvasWidth, canvasHeight, sphereMesh.position);
+        const controls = createOrbitControls(camera, canvas);
+        startAnimationLoop(renderer, scene, camera, controls, sphereMesh);
+      }
+
+      function addLights(scene) {
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+        directionalLight.position.set(1, 1, 1);
+        scene.add(directionalLight);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
+        scene.add(ambientLight);
+      }
+
+      function createRenderer(canvas, canvasWidth, canvasHeight) {
+        const renderer = new THREE.WebGLRenderer({ canvas });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(canvasWidth, canvasHeight);
+        return renderer;
+      }
+
+      function createOrbitControls(camera, canvas) {
+        const controls = new OrbitControls(camera, canvas);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.2;
+        return controls;
+      }
+
+      function createSphereMesh() {
+        const sphereGeometry = new THREE.SphereGeometry(35, 32, 32);
+        const earthTexture = new THREE.TextureLoader().load("../img/earthmap1k.jpg");
+        earthTexture.colorSpace = THREE.SRGBColorSpace;
+        const sphereMaterial = new THREE.MeshStandardMaterial({ map: earthTexture });
+        return new THREE.Mesh(sphereGeometry, sphereMaterial);
+      }
+
+      function createCamera(canvasWidth, canvasHeight, lookAtPosition) {
+        const camera = new THREE.PerspectiveCamera(45, canvasWidth / canvasHeight);
+        camera.position.set(100, 100, 100);
+        camera.lookAt(lookAtPosition);
+        return camera;
+      }
+
+      function startAnimationLoop(renderer, scene, camera, controls, sphereMesh) {
+        function animate() {
+          requestAnimationFrame(animate);
+          sphereMesh.rotation.y += 0.002;
+          controls.update();
+          renderer.render(scene, camera);
+        }
+
+        animate();
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="myCanvas"></canvas>
+  </body>
+</html>

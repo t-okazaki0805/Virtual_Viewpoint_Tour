@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Three.js - 1st Step</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.187.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module">
+      import * as THREE from "three";
+
+      initScene();
+
+      function initScene() {
+        const canvasWidth = 512;
+        const canvasHeight = 512;
+
+        const renderer = createRenderer(canvasWidth, canvasHeight);
+        const scene = new THREE.Scene();
+        const boxMesh = createBoxMesh();
+        scene.add(boxMesh);
+
+        const camera = createCamera(canvasWidth, canvasHeight, boxMesh.position);
+        startAnimationLoop(renderer, scene, camera, boxMesh);
+      }
+
+      function createRenderer(canvasWidth, canvasHeight) {
+        const renderer = new THREE.WebGLRenderer({
+          canvas: document.querySelector("#myCanvas"),
+        });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(canvasWidth, canvasHeight);
+        return renderer;
+      }
+
+      function createBoxMesh() {
+        const boxGeometry = new THREE.BoxGeometry(50, 50, 50);
+        const boxMaterial = new THREE.MeshNormalMaterial();
+        return new THREE.Mesh(boxGeometry, boxMaterial);
+      }
+
+      function createCamera(canvasWidth, canvasHeight, lookAtPosition) {
+        const camera = new THREE.PerspectiveCamera(45, canvasWidth / canvasHeight);
+        camera.position.set(100, 100, 100);
+        camera.lookAt(lookAtPosition);
+        return camera;
+      }
+
+      function startAnimationLoop(renderer, scene, camera, boxMesh) {
+        function animate() {
+          requestAnimationFrame(animate);
+          boxMesh.rotation.y += 0.01;
+          renderer.render(scene, camera);
+        }
+
+        animate();
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="myCanvas"></canvas>
+  </body>
+</html>
